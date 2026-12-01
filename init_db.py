@@ -486,6 +486,98 @@ def main():
     )
     cursor.execute("INSERT IGNORE INTO usuxroles (id, id_usuario, id_rol, habilitado) VALUES (1, 1, 1, 1)")
 
+    # Seed: usuarios demo
+    hash_demo = hashear_contrasenia("123456")
+    usuarios_demo = [
+        (2, 'Maria', 'Gomez', '30111222', 1, 'maria@demo.com', hash_demo, 2),
+        (3, 'Juan', 'Perez', '28999888', 1, 'juan@demo.com', hash_demo, 3),
+        (4, 'Ana', 'Lopez', '33444555', 1, 'ana@demo.com', hash_demo, 3),
+    ]
+    for uid, nom, ape, dni, hab, usr, pwd, rol_id in usuarios_demo:
+        cursor.execute(
+            "INSERT IGNORE INTO usuarios (id, nombre, apellido, dni, habilitado, usuario, contrasena) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s)",
+            (uid, nom, ape, dni, hab, usr, pwd),
+        )
+        cursor.execute(
+            "INSERT IGNORE INTO usuxroles (id, id_usuario, id_rol, habilitado) VALUES (%s,%s,%s,1)",
+            (uid, uid, rol_id),
+        )
+
+    # Seed: clientes (tabla compat GONZALO)
+    clientes = [
+        (1, 'Consumidor', 'Final', '00000001', '1111-1111', 'cf@demo.com', 'Mostrador', 1),
+        (2, 'Carlos', 'Ruiz', '25123456', '11-5555-0001', 'carlos@demo.com', 'Av. Siempre Viva 123', 1),
+        (3, 'Lucia', 'Martinez', '30456789', '11-5555-0002', 'lucia@demo.com', 'Calle Falsa 456', 1),
+        (4, 'Pedro', 'Sanchez', '27890123', '11-5555-0003', 'pedro@demo.com', 'San Martin 789', 1),
+        (5, 'Sofia', 'Diaz', '32654321', '11-5555-0004', 'sofia@demo.com', 'Belgrano 321', 1),
+    ]
+    for c in clientes:
+        cursor.execute(
+            "INSERT IGNORE INTO cliente (id, nombre, apellido, dni, telefono, email, direccion, habilitado) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s)", c
+        )
+
+    # Seed: proveedores (tabla compat GONZALO)
+    proveedores = [
+        (1, 'Proveedor General', '11-4000-0001', 'proveedor1@demo.com', 'Av. Industrial 100', 1),
+        (2, 'Distribuidora Norte', '11-4000-0002', 'norte@demo.com', 'Ruta 9 Km 12', 1),
+        (3, 'Mayorista Sur', '11-4000-0003', 'sur@demo.com', 'Calle Comercio 50', 1),
+    ]
+    for p in proveedores:
+        cursor.execute(
+            "INSERT IGNORE INTO proveedor (id, nombre, telefono, email, direccion, habilitado) "
+            "VALUES (%s,%s,%s,%s,%s,%s)", p
+        )
+
+    # Seed: productos (esquema AMIGO)
+    productos = [
+        (1, 'Coca Cola 1.5L', 1, 1500.00, 1, 1),
+        (2, 'Agua Mineral 500ml', 1, 800.00, 1, 1),
+        (3, 'Pan Lactal', 2, 1200.00, 1, 1),
+        (4, 'Leche Entera 1L', 2, 1100.00, 1, 1),
+        (5, 'Arroz 1kg', 3, 950.00, 1, 1),
+        (6, 'Fideos 500g', 3, 700.00, 1, 1),
+        (7, 'Aceite Girasol 900ml', 3, 2100.00, 1, 1),
+        (8, 'Yerba Mate 1kg', 1, 3500.00, 1, 1),
+    ]
+    for pid, nom, prov, precio, est, hab in productos:
+        cursor.execute(
+            "INSERT IGNORE INTO productos (id, nombre, id_proveedor, precio, id_estado, habilitado) "
+            "VALUES (%s,%s,%s,%s,%s,%s)",
+            (pid, nom, prov, precio, est, hab),
+        )
+
+    # Seed: stock (productoxubicaciones)
+    for pid in range(1, 9):
+        cursor.execute(
+            "INSERT IGNORE INTO productoxubicaciones (id, id_producto, id_ubicacion, cantidad, habilitado) "
+            "VALUES (%s,%s,NULL,100,1)",
+            (pid, pid),
+        )
+    # Seed: stock compat (producto_cantidad)
+    for pid in range(1, 9):
+        cursor.execute(
+            "INSERT IGNORE INTO producto_cantidad (id, id_producto, id_estado, cantidad, habilitado) "
+            "VALUES (%s,%s,1,100,1)",
+            (pid, pid),
+        )
+
+    # Seed: medios de pago y fiscales
+    medios = [(1, 'Efectivo', 1), (2, 'Tarjeta Débito', 1), (3, 'Tarjeta Crédito', 1), (4, 'Transferencia', 1)]
+    for m in medios:
+        cursor.execute("INSERT IGNORE INTO mediosdepagos (id, medio, habilitado) VALUES (%s,%s,%s)", m)
+    fiscales = [(1, 'Consumidor Final', 1), (2, 'Responsable Inscripto', 1), (3, 'Monotributo', 1)]
+    for f in fiscales:
+        cursor.execute("INSERT IGNORE INTO fiscales (id, fiscal, habilitado) VALUES (%s,%s,%s)", f)
+
+    # Seed: configuración de negocio más completa
+    cursor.execute(
+        "UPDATE configuracion_negocio SET nombre='Mi Negocio Demo', cuit='20-12345678-9', "
+        "direccion='Av. Principal 123', telefono='11-1234-5678', email='contacto@minegocio.com' "
+        "WHERE id=1"
+    )
+
     conn.commit()
     cursor.close()
     conn.close()
