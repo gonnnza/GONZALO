@@ -4,26 +4,28 @@ require_once __DIR__ . '/../db.php';
 $datos = datos_entrada();
 $id = entero($datos, 'id');
 if ($id === null || $id <= 0) {
-    error_api('Falta el id de producto.');
+    error_api('El id no es válido.', 400);
 }
 
-$nombre = texto($datos, 'nombre');
-$id_proveedor = entero_nulo($datos, 'id_proveedor');
-$precio = decimal($datos, 'precio');
-$habilitado = booleano($datos, 'habilitado');
-
-if ($nombre === '') {
-    error_api('Completá el campo nombre.');
+$campos = [];
+if (array_key_exists('nombre', $datos)) {
+    $campos[] = "nombre = '" . escapar($com, texto($datos, 'nombre')) . "'";
+}
+if (array_key_exists('precio', $datos)) {
+    $campos[] = "precio = " . (float) $datos['precio'];
+}
+if (array_key_exists('id_estado', $datos)) {
+    $campos[] = "id_estado = " . (int) $datos['id_estado'];
+}
+if (array_key_exists('habilitado', $datos)) {
+    $campos[] = "habilitado = " . (int) $datos['habilitado'];
 }
 
-if ($precio < 0) {
-    error_api('El campo precio no es válido.');
+if (empty($campos)) {
+    error_api('No hay campos para actualizar.', 400);
 }
 
-$nombre_sql = escapar($com, $nombre);
-$id_proveedor_sql = sql_entero_nulo($id_proveedor);
-
-$sql = "UPDATE producto SET nombre='$nombre_sql', id_proveedor=$id_proveedor_sql, precio=$precio, habilitado=$habilitado WHERE id = $id";
+$sql = "UPDATE productos SET " . implode(', ', $campos) . " WHERE id = $id";
 mysqli_query($com, $sql);
 
-exito('Producto actualizado correctamente.', ['actualizados' => mysqli_affected_rows($com)]);
+exito('Producto actualizado.', ['id' => $id]);

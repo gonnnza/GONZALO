@@ -2,25 +2,23 @@
 require_once __DIR__ . '/../db.php';
 
 $datos = datos_entrada();
-
 $nombre = texto($datos, 'nombre');
-$id_proveedor = entero_nulo($datos, 'id_proveedor');
-$precio = decimal($datos, 'precio');
-$habilitado = booleano($datos, 'habilitado');
+$precio = array_key_exists('precio', $datos) ? (float) $datos['precio'] : 0;
+$id_estado = array_key_exists('id_estado', $datos) ? (int) $datos['id_estado'] : null;
+$habilitado = array_key_exists('habilitado', $datos) ? (int) $datos['habilitado'] : 1;
 
 if ($nombre === '') {
-    error_api('Completá el campo nombre.');
+    error_api('El nombre es obligatorio.', 400);
 }
 
-if ($precio < 0) {
-    error_api('El campo precio no es válido.');
-}
+$nombre_sql = "'" . escapar($com, $nombre) . "'";
+$precio_sql = $precio;
+$estado_sql = $id_estado ? $id_estado : 'NULL';
 
-$nombre_sql = escapar($com, $nombre);
-$id_proveedor_sql = sql_entero_nulo($id_proveedor);
+mysqli_query(
+    $com,
+    "INSERT INTO productos (nombre, precio, id_estado, habilitado) VALUES ($nombre_sql, $precio_sql, $estado_sql, $habilitado)"
+);
+$id = mysqli_insert_id($com);
 
-$sql = "INSERT INTO producto (nombre, id_proveedor, precio, habilitado)
-    VALUES ('$nombre_sql', $id_proveedor_sql, $precio, $habilitado)";
-mysqli_query($com, $sql);
-
-exito('Producto creado correctamente.', ['id' => mysqli_insert_id($com)], 201);
+exito('Producto creado.', ['id' => $id]);

@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../db.php';
 
 $datos = datos_entrada();
-$sql = 'SELECT * FROM producto';
+$sql = 'SELECT id, nombre, id_proveedor, precio, id_estado, id_ubicacion, habilitado FROM productos';
 
 if (array_key_exists('id', $datos) && $datos['id'] !== '') {
     $id = entero($datos, 'id');

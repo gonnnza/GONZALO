@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../db.php';
 
 $datos = datos_entrada();
-$sql = 'SELECT * FROM facturacion';
+$sql = 'SELECT id, fecha, id_usuario, id_cliente, id_estado, total, habilitado FROM facturas';
 
 if (array_key_exists('id', $datos) && $datos['id'] !== '') {
     $id = entero($datos, 'id');
@@ -12,7 +12,7 @@ if (array_key_exists('id', $datos) && $datos['id'] !== '') {
     $sql .= " WHERE id = $id";
 }
 
-$sql .= ' ORDER BY id';
+$sql .= ' ORDER BY id DESC';
 $resultado = mysqli_query($com, $sql);
 $filas = [];
 while ($fila = mysqli_fetch_assoc($resultado)) {
