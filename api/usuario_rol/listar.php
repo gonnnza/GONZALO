@@ -2,8 +2,8 @@
 require_once __DIR__ . '/../db.php';
 
 $datos = datos_entrada();
-$sql = 'SELECT * FROM usuario_rol';
-$condiciones = [];
+$sql = 'SELECT id, id_usuario, id_rol, habilitado FROM usuxroles';
+$condiciones = ['habilitado = 1'];
 
 $id_usuario = entero($datos, 'id_usuario');
 if ($id_usuario !== null) {

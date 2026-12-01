@@ -387,6 +387,63 @@ TABLAS = (
         CONSTRAINT fk_pxu2_ubic FOREIGN KEY (id_ubicacion) REFERENCES ubicaciones(id) ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
+    # --- Tablas GONZALO (compatibilidad con la app existente) ---
+    """
+    CREATE TABLE IF NOT EXISTS cliente (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        nombre VARCHAR(150) NOT NULL,
+        apellido VARCHAR(150) DEFAULT NULL,
+        dni VARCHAR(20) DEFAULT NULL,
+        telefono VARCHAR(30) DEFAULT NULL,
+        email VARCHAR(150) DEFAULT NULL,
+        direccion VARCHAR(255) DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS proveedor (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        nombre VARCHAR(150) NOT NULL,
+        telefono VARCHAR(30) DEFAULT NULL,
+        email VARCHAR(150) DEFAULT NULL,
+        direccion VARCHAR(255) DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS producto_cantidad (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        id_producto INT NOT NULL,
+        id_estado INT NOT NULL,
+        cantidad INT NOT NULL DEFAULT 0,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS detalle_facturacion (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        id_facturacion INT NOT NULL,
+        id_producto INT NOT NULL,
+        cantidad INT NOT NULL DEFAULT 0,
+        precio DECIMAL(12,2) NOT NULL DEFAULT 0,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS permiso (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        clave VARCHAR(100) NOT NULL,
+        descripcion VARCHAR(255) DEFAULT NULL,
+        UNIQUE KEY uq_permiso_clave (clave)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS rol_permiso (
+        id_rol INT NOT NULL,
+        id_permiso INT NOT NULL,
+        PRIMARY KEY (id_rol, id_permiso)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
 )
 
 

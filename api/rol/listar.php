@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../db.php';
 
 $datos = datos_entrada();
-$sql = 'SELECT * FROM rol';
+$sql = 'SELECT * FROM roles';
 
 if (array_key_exists('id', $datos) && $datos['id'] !== '') {
     $id = entero($datos, 'id');

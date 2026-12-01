@@ -12,7 +12,7 @@ if ($estado === '') {
 
 $estado_sql = escapar($com, $estado);
 
-$sql = "INSERT INTO estado (estado, habilitado)
+$sql = "INSERT INTO estados (estado, habilitado)
     VALUES ('$estado_sql', $habilitado)";
 mysqli_query($com, $sql);
 

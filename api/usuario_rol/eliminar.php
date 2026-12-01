@@ -12,7 +12,7 @@ if ($id_usuario === null || $id_usuario <= 0
 
 mysqli_query(
     $com,
-    "DELETE FROM usuario_rol
+    "UPDATE usuxroles SET habilitado = 0
      WHERE id_usuario = $id_usuario AND id_rol = $id_rol"
 );
 

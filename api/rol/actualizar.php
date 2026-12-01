@@ -16,7 +16,7 @@ if ($nombre === '') {
 
 $nombre_sql = escapar($com, $nombre);
 
-$sql = "UPDATE rol SET nombre='$nombre_sql', habilitado=$habilitado WHERE id = $id";
+$sql = "UPDATE roles SET nombre='$nombre_sql', habilitado=$habilitado WHERE id = $id";
 mysqli_query($com, $sql);
 
 exito('Rol actualizado correctamente.', ['actualizados' => mysqli_affected_rows($com)]);

@@ -7,7 +7,7 @@ if ($id === null || $id <= 0) {
     error_api('Falta el id de rol.');
 }
 
-mysqli_query($com, "DELETE FROM rol WHERE id = $id");
+mysqli_query($com, "DELETE FROM roles WHERE id = $id");
 exito('Rol eliminado correctamente.', [
     'eliminados' => mysqli_affected_rows($com),
 ]);

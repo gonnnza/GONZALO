@@ -12,7 +12,7 @@ if ($nombre === '') {
 
 $nombre_sql = escapar($com, $nombre);
 
-$sql = "INSERT INTO rol (nombre, habilitado)
+$sql = "INSERT INTO roles (nombre, habilitado)
     VALUES ('$nombre_sql', $habilitado)";
 mysqli_query($com, $sql);
 

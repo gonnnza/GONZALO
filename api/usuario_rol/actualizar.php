@@ -20,7 +20,7 @@ if ($nuevo_id_usuario === null || $nuevo_id_usuario <= 0
 
 mysqli_query(
     $com,
-    "UPDATE usuario_rol
+    "UPDATE usuxroles
      SET id_usuario = $nuevo_id_usuario, id_rol = $nuevo_id_rol
      WHERE id_usuario = $id_usuario AND id_rol = $id_rol"
 );

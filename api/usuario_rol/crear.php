@@ -12,8 +12,8 @@ if ($id_usuario === null || $id_usuario <= 0
 
 $existe = mysqli_query(
     $com,
-    "SELECT 1 FROM usuario_rol
-     WHERE id_usuario = $id_usuario AND id_rol = $id_rol
+    "SELECT 1 FROM usuxroles
+     WHERE id_usuario = $id_usuario AND id_rol = $id_rol AND habilitado = 1
      LIMIT 1"
 );
 if (mysqli_num_rows($existe) > 0) {
@@ -22,11 +22,12 @@ if (mysqli_num_rows($existe) > 0) {
 
 mysqli_query(
     $com,
-    "INSERT INTO usuario_rol (id_usuario, id_rol)
-     VALUES ($id_usuario, $id_rol)"
+    "INSERT INTO usuxroles (id_usuario, id_rol, habilitado)
+     VALUES ($id_usuario, $id_rol, 1)"
 );
 
 exito('Rol asignado correctamente.', [
+    'id' => mysqli_insert_id($com),
     'id_usuario' => $id_usuario,
     'id_rol' => $id_rol,
 ], 201);
