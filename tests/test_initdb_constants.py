@@ -19,18 +19,17 @@ class TestInitDbConstants(unittest.TestCase):
         self.assertIn(("Empleado", 1), init_db.ROLES_INICIALES)
 
     def test_estados_iniciales(self):
-        self.assertIn(("Pendiente", 1), init_db.ESTADOS_INICIALES)
-        self.assertIn(("Pagado", 1), init_db.ESTADOS_INICIALES)
+        self.assertIn(("Activo", 1), init_db.ESTADOS_INICIALES)
+        self.assertIn(("Inactivo", 1), init_db.ESTADOS_INICIALES)
 
     def test_admin_email(self):
         self.assertEqual(init_db.ADMIN_EMAIL, "admin@facturacion.com")
         self.assertEqual(init_db.ADMIN_CONTRASENIA, "admin123")
 
     def test_columnas_nuevas(self):
-        self.assertIn("facturacion", init_db.COLUMNAS_NUEVAS)
-        self.assertIn("numero", init_db.COLUMNAS_NUEVAS["facturacion"])
-        self.assertIn("detalle_facturacion", init_db.COLUMNAS_NUEVAS)
-        self.assertIn("producto", init_db.COLUMNAS_NUEVAS)
+        self.assertIn("usuarios", init_db.COLUMNAS_NUEVAS)
+        self.assertIn("productos", init_db.COLUMNAS_NUEVAS)
+        self.assertIn("facturas", init_db.COLUMNAS_NUEVAS)
 
     def test_permisos_definidos(self):
         self.assertTrue(len(init_db.PERMISOS) >= 10)

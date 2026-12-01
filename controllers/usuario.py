@@ -16,36 +16,31 @@ class UsuarioController:
                 texto(fila.get("nombre")),
                 texto(fila.get("apellido")),
                 texto(fila.get("dni")),
-                texto(fila.get("telefono")),
-                texto(fila.get("email")),
-                texto(fila.get("direccion")),
+                texto(fila.get("usuario")),
+                texto(fila.get("edad")),
                 si_no(fila.get("habilitado")),
             )
             for fila in filas(self.api.get_usuarios())
         ]
 
-    def guardar(self, nombre, apellido, dni, telefono, email, direccion,
-                habilitado, contrasenia):
+    def guardar(self, nombre, apellido, dni, usuario, edad, habilitado, contrasenia):
         self.api.post_usuario({
             "nombre": nombre,
             "apellido": apellido,
             "dni": dni,
-            "telefono": telefono,
-            "email": email,
-            "direccion": direccion,
+            "usuario": usuario,
+            "edad": edad,
             "habilitado": habilitado,
             "contrasenia": contrasenia,
         })
 
-    def modificar(self, id, nombre, apellido, dni, telefono, email, direccion,
-                  habilitado, contrasenia):
+    def modificar(self, id, nombre, apellido, dni, usuario, edad, habilitado, contrasenia):
         datos = {
             "nombre": nombre,
             "apellido": apellido,
             "dni": dni,
-            "telefono": telefono,
-            "email": email,
-            "direccion": direccion,
+            "usuario": usuario,
+            "edad": edad,
             "habilitado": habilitado,
         }
         if contrasenia:

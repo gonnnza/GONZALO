@@ -17,13 +17,13 @@ from seguridad import hashear_contrasenia
 
 # Compatibilidad con tests existentes (esquema anterior)
 ROLES_INICIALES = (("Administrador", 1), ("Gerente", 1), ("Empleado", 1))
-ESTADOS_INICIALES = (("Pendiente", 1), ("Pagado", 1))
+ESTADOS_INICIALES = (("Activo", 1), ("Inactivo", 1))
 ADMIN_EMAIL = "admin@facturacion.com"
 ADMIN_CONTRASENIA = "admin123"
 COLUMNAS_NUEVAS = {
-    "facturacion": ["numero"],
-    "detalle_facturacion": [],
-    "producto": [],
+    "usuarios": [],
+    "productos": [],
+    "facturas": [],
 }
 PERMISOS = [
     ("clientes.ver", "Ver clientes"),

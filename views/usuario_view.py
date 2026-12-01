@@ -13,22 +13,20 @@ class UsuarioView(BaseCrudView):
                 ("nombre", "Nombre", {"required": True}),
                 ("apellido", "Apellido", {"required": True}),
                 ("dni", "DNI", {"required": True}),
-                ("telefono", "Teléfono"),
-                ("email", "Email", {"required": True}),
-                ("direccion", "Dirección"),
+                ("usuario", "Usuario", {"required": True}),
+                ("edad", "Edad"),
                 ("habilitado", "Habilitado", {"tipo": "bool"}),
                 ("contrasenia", "Contraseña", {
                     "secreto": True, "required": True,
                 }),
             ],
             columns=(
-                "ID", "Nombre", "Apellido", "DNI", "Teléfono", "Email",
-                "Dirección", "Habilitado",
+                "ID", "Nombre", "Apellido", "DNI", "Usuario", "Edad",
+                "Habilitado",
             ),
-            # La contraseña no se muestra en la tabla ni se pisa al modificar.
             record_keys=(
-                "id", "nombre", "apellido", "dni", "telefono", "email",
-                "direccion", "habilitado",
+                "id", "nombre", "apellido", "dni", "usuario", "edad",
+                "habilitado",
             ),
             save_args=lambda valores: valores,
             update_args=lambda valores: valores,

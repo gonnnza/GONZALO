@@ -111,20 +111,20 @@ class TestProductoCantidadController2(unittest.TestCase):
 class TestUsuarioController2(unittest.TestCase):
     def test_listar(self):
         api = MagicMock()
-        api.get_usuarios.return_value = [{"id": 1, "nombre": "A", "apellido": "B", "dni": "1", "telefono": "t", "email": "e", "direccion": "d", "habilitado": 1}]
-        self.assertEqual(UsuarioController(api=api).listar(), [(1, "A", "B", "1", "t", "e", "d", "Sí")])
+        api.get_usuarios.return_value = [{"id": 1, "nombre": "A", "apellido": "B", "dni": "1", "usuario": "u", "edad": 20, "habilitado": 1}]
+        self.assertEqual(UsuarioController(api=api).listar(), [(1, "A", "B", "1", "u", "20", "Sí")])
     def test_guardar(self):
         api = MagicMock()
-        UsuarioController(api=api).guardar("A", "B", "1", "t", "e", "d", 1, "pass")
+        UsuarioController(api=api).guardar("A", "B", "1", "u", 20, 1, "pass")
         api.post_usuario.assert_called_once()
     def test_modificar_con_contrasenia(self):
         api = MagicMock()
-        UsuarioController(api=api).modificar(2, "A", "B", "1", "t", "e", "d", 1, "pass")
+        UsuarioController(api=api).modificar(2, "A", "B", "1", "u", 20, 1, "pass")
         llamada = api.update_usuario.call_args
         self.assertIn("contrasenia", llamada.args[1])
     def test_modificar_sin_contrasenia(self):
         api = MagicMock()
-        UsuarioController(api=api).modificar(2, "A", "B", "1", "t", "e", "d", 1, "")
+        UsuarioController(api=api).modificar(2, "A", "B", "1", "u", 20, 1, "")
         llamada = api.update_usuario.call_args
         self.assertNotIn("contrasenia", llamada.args[1])
     def test_eliminar(self):
