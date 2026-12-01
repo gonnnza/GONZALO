@@ -2,53 +2,43 @@
 require_once __DIR__ . '/../db.php';
 
 $datos = datos_entrada();
-
 $nombre = texto($datos, 'nombre');
 $apellido = texto($datos, 'apellido');
 $dni = texto($datos, 'dni');
-$telefono = texto($datos, 'telefono');
-$email = strtolower(texto($datos, 'email'));
-$direccion = texto($datos, 'direccion');
-$habilitado = booleano($datos, 'habilitado');
-$contrasenia = texto($datos, 'contrasenia');
+$usuario = texto($datos, 'usuario') ?: texto($datos, 'email');
+$contrasena = texto($datos, 'contrasenia') ?: texto($datos, 'contrasena');
+$habilitado = array_key_exists('habilitado', $datos) ? (int) $datos['habilitado'] : 1;
 
-if ($nombre === '' || $apellido === '' || $dni === '') {
-    error_api('Nombre, apellido y DNI son obligatorios.');
+if ($nombre === '' || $dni === '') {
+    error_api('Nombre y DNI son obligatorios.', 400);
 }
 
-if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    error_api('Ingresá un correo electrónico válido.');
-}
+// Crear contacto (telefono/mail se agregan por separado)
+mysqli_query($com, "INSERT INTO usuarioxcontactos (id_usuario, habilitado) VALUES (NULL, 1)");
+$id_contacto = mysqli_insert_id($com);
 
-if ($contrasenia === '' || strlen($contrasenia) < 6) {
-    error_api('La contraseña debe tener al menos 6 caracteres.');
-}
+// Crear ubicación vacía
+mysqli_query($com, "INSERT INTO ubicaciones (id_localidad, habilitado) VALUES (NULL, 1)");
+$id_ubicacion = mysqli_insert_id($com);
+mysqli_query($com, "INSERT INTO usuarioxubicaciones (id_usuario, id_ubicacion, habilitado) VALUES (NULL, $id_ubicacion, 1)");
+$id_uxu = mysqli_insert_id($com);
 
-$email_sql = escapar($com, $email);
-$dni_sql = escapar($com, $dni);
+$hash = hashear_contrasenia($contrasena ?: 'admin123');
+$nombre_sql = "'" . escapar($com, $nombre) . "'";
+$apellido_sql = "'" . escapar($com, $apellido) . "'";
+$dni_sql = "'" . escapar($com, $dni) . "'";
+$usuario_sql = "'" . escapar($com, $usuario) . "'";
+$hash_sql = "'" . escapar($com, $hash) . "'";
 
-$duplicado = mysqli_query(
+mysqli_query(
     $com,
-    "SELECT id FROM usuario
-     WHERE email = '$email_sql' OR dni = '$dni_sql'
-     LIMIT 1"
+    "INSERT INTO usuarios (nombre, apellido, dni, id_ubicacion, id_contacto, habilitado, usuario, contrasena)
+     VALUES ($nombre_sql, $apellido_sql, $dni_sql, $id_uxu, $id_contacto, $habilitado, $usuario_sql, $hash_sql)"
 );
-if (mysqli_num_rows($duplicado) > 0) {
-    error_api('Ya existe un usuario con ese correo o DNI.', 409);
-}
+$id = mysqli_insert_id($com);
 
-$nombre_sql = escapar($com, $nombre);
-$apellido_sql = escapar($com, $apellido);
-$telefono_sql = sql_texto_nulo($com, $telefono);
-$direccion_sql = sql_texto_nulo($com, $direccion);
-$contrasenia_sql = "'" . escapar($com, hashear_contrasenia($contrasenia)) . "'";
+// Vincular contacto/ubicación al usuario
+mysqli_query($com, "UPDATE usuarioxcontactos SET id_usuario = $id WHERE id = $id_contacto");
+mysqli_query($com, "UPDATE usuarioxubicaciones SET id_usuario = $id WHERE id = $id_uxu");
 
-$sql = "INSERT INTO usuario
-    (nombre, apellido, dni, telefono, email, direccion, habilitado, contrasenia)
-    VALUES ('$nombre_sql', '$apellido_sql', '$dni_sql', $telefono_sql,
-        '$email_sql', $direccion_sql, $habilitado, $contrasenia_sql)";
-mysqli_query($com, $sql);
-
-exito('Usuario creado correctamente.', [
-    'id' => mysqli_insert_id($com),
-], 201);
+exito('Usuario creado.', ['id' => $id]);
