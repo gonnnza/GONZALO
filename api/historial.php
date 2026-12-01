@@ -26,7 +26,7 @@ $resultado = mysqli_query(
     $com,
     "SELECT COUNT(*) AS total
      FROM historial_acciones h
-     LEFT JOIN usuario u ON u.id = h.id_usuario" . $where
+     LEFT JOIN usuarios u ON u.id = h.id_usuario" . $where
 );
 $fila_conteo = mysqli_fetch_assoc($resultado);
 $total = (int) ($fila_conteo['total'] ?? 0);
@@ -37,7 +37,7 @@ $desde = ($pagina - 1) * $por_pagina;
 $sql = "SELECT h.id, COALESCE(u.nombre, 'Sistema') AS usuario, h.accion,
         h.entidad, h.id_registro, h.detalle, h.fecha
     FROM historial_acciones h
-    LEFT JOIN usuario u ON u.id = h.id_usuario" . $where . "
+    LEFT JOIN usuarios u ON u.id = h.id_usuario" . $where . "
     ORDER BY h.fecha DESC, h.id DESC
     LIMIT $por_pagina OFFSET $desde";
 

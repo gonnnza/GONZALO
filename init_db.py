@@ -362,7 +362,10 @@ TABLAS = (
         id INT AUTO_INCREMENT PRIMARY KEY,
         fecha DATETIME DEFAULT CURRENT_TIMESTAMP,
         id_usuario INT DEFAULT NULL,
-        accion VARCHAR(255) DEFAULT NULL,
+        accion VARCHAR(100) DEFAULT NULL,
+        entidad VARCHAR(100) DEFAULT NULL,
+        id_registro INT DEFAULT NULL,
+        detalle VARCHAR(255) DEFAULT NULL,
         habilitado TINYINT(1) NOT NULL DEFAULT 1
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
@@ -397,6 +400,11 @@ TABLAS = (
         telefono VARCHAR(30) DEFAULT NULL,
         email VARCHAR(150) DEFAULT NULL,
         direccion VARCHAR(255) DEFAULT NULL,
+        ciudad VARCHAR(100) DEFAULT NULL,
+        provincia VARCHAR(100) DEFAULT NULL,
+        codigo_postal VARCHAR(20) DEFAULT NULL,
+        pais VARCHAR(100) DEFAULT NULL,
+        edad INT DEFAULT NULL,
         habilitado TINYINT(1) NOT NULL DEFAULT 1
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
@@ -460,6 +468,26 @@ def main():
     for tabla in TABLAS:
         cursor.execute(tabla)
     cursor.execute("SET FOREIGN_KEY_CHECKS=1")
+    conn.commit()
+
+    # Migraciones: agregar columnas faltantes en DBs existentes
+    migraciones = [
+        ("historial_acciones", "entidad", "VARCHAR(100) DEFAULT NULL"),
+        ("historial_acciones", "id_registro", "INT DEFAULT NULL"),
+        ("historial_acciones", "detalle", "VARCHAR(255) DEFAULT NULL"),
+        ("cliente", "ciudad", "VARCHAR(100) DEFAULT NULL"),
+        ("cliente", "provincia", "VARCHAR(100) DEFAULT NULL"),
+        ("cliente", "codigo_postal", "VARCHAR(20) DEFAULT NULL"),
+        ("cliente", "pais", "VARCHAR(100) DEFAULT NULL"),
+        ("cliente", "edad", "INT DEFAULT NULL"),
+        ("productos", "categoria", "VARCHAR(100) DEFAULT NULL"),
+        ("ventas", "total", "DECIMAL(12,2) DEFAULT NULL"),
+    ]
+    for tabla, col, tipo in migraciones:
+        try:
+            cursor.execute(f"ALTER TABLE `{tabla}` ADD COLUMN `{col}` {tipo}")
+        except Exception:
+            pass
     conn.commit()
 
     # Seed: roles básicos
