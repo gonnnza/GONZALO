@@ -246,6 +246,7 @@ Scripts listos para Linux/macOS y Windows (en la raíz del proyecto):
 | Acción | Linux / macOS | Windows (cmd) | Windows (PowerShell) |
 |---|---|---|---|
 | Instalar dependencias | `./setup.sh` | `setup.bat` | `python -m venv .venv && .venv\\Scripts\\pip install -r requirements.txt` |
+| Preparar TODO (venv+deps+.env+BD) | `./preparar_todo.sh` | `preparar_todo.bat` | `python scripts/preparar_todo.py` |
 | Ejecutar la app | `./run.sh` | `run.bat` | `./run.ps1` |
 | Preparar base + app | `./iniciar.sh` | `iniciar.bat` | `python scripts/iniciar.py` |
 | Correr tests | `./tests.sh` | `tests.bat` | `python -m unittest discover -s tests -v` |
