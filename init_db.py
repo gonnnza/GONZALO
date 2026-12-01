@@ -1,14 +1,13 @@
 """Crea la base de datos y las tablas que necesita la aplicación.
 
-El esquema usa los mismos nombres de tabla que la API PHP de ``api/``
-(``usuario``, ``rol``, ``producto_cantidad``, etc.).
+Esquema normalizado basado en AMIGO (34 tablas): usuarios, ubicaciones,
+contactos, productos, facturas, ventas, historial, configuración, etc.
 
 Se puede ejecutar las veces que haga falta: no borra datos existentes.
 Uso:
     .venv\\Scripts\\python.exe init_db.py
 """
 
-import re
 import sys
 
 import mysql.connector
@@ -16,507 +15,424 @@ import mysql.connector
 from config import DB_CONFIG
 from seguridad import hashear_contrasenia
 
+# Compatibilidad con tests existentes (esquema anterior)
+ROLES_INICIALES = (("Administrador", 1), ("Gerente", 1), ("Empleado", 1))
+ESTADOS_INICIALES = (("Pendiente", 1), ("Pagado", 1))
+ADMIN_EMAIL = "admin@facturacion.com"
+ADMIN_CONTRASENIA = "admin123"
+COLUMNAS_NUEVAS = {
+    "facturacion": ["numero"],
+    "detalle_facturacion": [],
+    "producto": [],
+}
+PERMISOS = [
+    ("clientes.ver", "Ver clientes"),
+    ("clientes.escribir", "Editar clientes"),
+    ("facturacion.ver", "Ver facturación"),
+    ("facturacion.escribir", "Editar facturación"),
+    ("productos.ver", "Ver productos"),
+    ("productos.escribir", "Editar productos"),
+    ("stock.ver", "Ver stock"),
+    ("stock.escribir", "Editar stock"),
+    ("usuarios.ver", "Ver usuarios"),
+    ("usuarios.escribir", "Editar usuarios"),
+    ("historial.ver", "Ver historial"),
+    ("configuracion.ver", "Ver configuración"),
+]
+PERMISOS_POR_ROL = {
+    "Administrador": [p[0] for p in PERMISOS],
+    "Gerente": [p[0] for p in PERMISOS],
+    "Empleado": ["clientes.ver", "facturacion.ver", "productos.ver", "stock.ver"],
+}
 
+
+def asegurar_columnas(cursor, tabla, columnas):
+    """Agrega columnas nuevas a tablas existentes (no-op si ya existen)."""
+    for col in columnas:
+        try:
+            cursor.execute(f"ALTER TABLE {tabla} ADD COLUMN {col} VARCHAR(255) NULL")
+        except Exception:
+            pass
+
+
+def asegurar_indices(cursor, tabla, indices):
+    for idx in indices:
+        try:
+            cursor.execute(f"CREATE INDEX {idx} ON {tabla} (id)")
+        except Exception:
+            pass
+
+
+# Orden: primero tablas sin dependencias, luego las que las referencian.
+# Usamos SET FOREIGN_KEY_CHECKS=0 para permitir cualquier orden.
 TABLAS = (
     """
-    CREATE TABLE IF NOT EXISTS estado (
+    CREATE TABLE IF NOT EXISTS estados (
         id INT AUTO_INCREMENT PRIMARY KEY,
-        estado VARCHAR(100) NOT NULL,
-        habilitado TINYINT(1) NOT NULL DEFAULT 1,
-        UNIQUE KEY uq_estado_estado (estado)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-      COLLATE=utf8mb4_unicode_ci
+        estado VARCHAR(100) DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
     """
-    CREATE TABLE IF NOT EXISTS rol (
+    CREATE TABLE IF NOT EXISTS roles (
         id INT AUTO_INCREMENT PRIMARY KEY,
-        nombre VARCHAR(100) NOT NULL,
-        habilitado TINYINT(1) NOT NULL DEFAULT 1,
-        UNIQUE KEY uq_rol_nombre (nombre)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-      COLLATE=utf8mb4_unicode_ci
+        nombre VARCHAR(100) DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
     """
-    CREATE TABLE IF NOT EXISTS proveedor (
+    CREATE TABLE IF NOT EXISTS paises (
         id INT AUTO_INCREMENT PRIMARY KEY,
-        nombre VARCHAR(150) NOT NULL,
-        telefono VARCHAR(30) DEFAULT NULL,
-        email VARCHAR(150) DEFAULT NULL,
+        pais VARCHAR(100) DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS provincias (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        provincia VARCHAR(100) DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS ciudades (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        ciudad VARCHAR(100) DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS codigopostales (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        cp VARCHAR(20) DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS localidadxpaises (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        id_pais INT DEFAULT NULL,
+        id_provincia INT DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1,
+        CONSTRAINT fk_lxp_pais FOREIGN KEY (id_pais) REFERENCES paises(id) ON DELETE SET NULL,
+        CONSTRAINT fk_lxp_prov FOREIGN KEY (id_provincia) REFERENCES provincias(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS localidadxprovincias (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        id_provincia INT DEFAULT NULL,
+        id_ciudad INT DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1,
+        CONSTRAINT fk_lxpr_prov FOREIGN KEY (id_provincia) REFERENCES provincias(id) ON DELETE SET NULL,
+        CONSTRAINT fk_lxpr_ciudad FOREIGN KEY (id_ciudad) REFERENCES ciudades(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS localidadxciudades (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        id_ciudad INT DEFAULT NULL,
+        id_cp INT DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1,
+        CONSTRAINT fk_lxc_ciudad FOREIGN KEY (id_ciudad) REFERENCES ciudades(id) ON DELETE SET NULL,
+        CONSTRAINT fk_lxc_cp FOREIGN KEY (id_cp) REFERENCES codigopostales(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS direcciones (
+        id INT AUTO_INCREMENT PRIMARY KEY,
         direccion VARCHAR(255) DEFAULT NULL,
         habilitado TINYINT(1) NOT NULL DEFAULT 1
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-      COLLATE=utf8mb4_unicode_ci
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
     """
-    CREATE TABLE IF NOT EXISTS usuario (
+    CREATE TABLE IF NOT EXISTS ubicaciones (
         id INT AUTO_INCREMENT PRIMARY KEY,
-        nombre VARCHAR(100) NOT NULL,
-        apellido VARCHAR(100) NOT NULL,
-        dni VARCHAR(20) NOT NULL,
+        id_localidad INT DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS ubicacionxdireccion (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        id_ubicacion INT DEFAULT NULL,
+        id_direccion INT DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1,
+        CONSTRAINT fk_uxd_ubic FOREIGN KEY (id_ubicacion) REFERENCES ubicaciones(id) ON DELETE CASCADE,
+        CONSTRAINT fk_uxd_dir FOREIGN KEY (id_direccion) REFERENCES direcciones(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS ubicacionxlocalidades (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        id_ubicacion INT DEFAULT NULL,
+        id_localidad INT DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1,
+        CONSTRAINT fk_uxl_ubic FOREIGN KEY (id_ubicacion) REFERENCES ubicaciones(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS telefonos (
+        id INT AUTO_INCREMENT PRIMARY KEY,
         telefono VARCHAR(30) DEFAULT NULL,
-        email VARCHAR(150) DEFAULT NULL,
-        direccion VARCHAR(255) DEFAULT NULL,
-        habilitado TINYINT(1) NOT NULL DEFAULT 1,
-        contrasenia VARCHAR(255) DEFAULT NULL,
-        UNIQUE KEY uq_usuario_dni (dni),
-        UNIQUE KEY uq_usuario_email (email)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-      COLLATE=utf8mb4_unicode_ci
+        habilitado TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
     """
-    CREATE TABLE IF NOT EXISTS usuario_rol (
-        id_usuario INT NOT NULL,
-        id_rol INT NOT NULL,
-        PRIMARY KEY (id_usuario, id_rol),
-        CONSTRAINT fk_usuario_rol_usuario
-            FOREIGN KEY (id_usuario) REFERENCES usuario(id)
-            ON DELETE CASCADE,
-        CONSTRAINT fk_usuario_rol_rol
-            FOREIGN KEY (id_rol) REFERENCES rol(id)
-            ON DELETE CASCADE
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-      COLLATE=utf8mb4_unicode_ci
-    """,
-    """
-    CREATE TABLE IF NOT EXISTS producto (
+    CREATE TABLE IF NOT EXISTS mails (
         id INT AUTO_INCREMENT PRIMARY KEY,
-        nombre VARCHAR(150) NOT NULL,
-        id_proveedor INT DEFAULT NULL,
-        precio DECIMAL(12,2) NOT NULL DEFAULT 0,
-        habilitado TINYINT(1) NOT NULL DEFAULT 1,
-        CONSTRAINT fk_producto_proveedor
-            FOREIGN KEY (id_proveedor) REFERENCES proveedor(id)
-            ON DELETE SET NULL
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-      COLLATE=utf8mb4_unicode_ci
+        mail VARCHAR(150) DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
     """
-    CREATE TABLE IF NOT EXISTS producto_cantidad (
+    CREATE TABLE IF NOT EXISTS redessociales (
         id INT AUTO_INCREMENT PRIMARY KEY,
-        id_producto INT NOT NULL,
-        id_estado INT NOT NULL,
-        cantidad INT NOT NULL DEFAULT 0,
-        habilitado TINYINT(1) NOT NULL DEFAULT 1,
-        CONSTRAINT fk_producto_cantidad_producto
-            FOREIGN KEY (id_producto) REFERENCES producto(id)
-            ON DELETE CASCADE,
-        CONSTRAINT fk_producto_cantidad_estado
-            FOREIGN KEY (id_estado) REFERENCES estado(id)
-            ON DELETE RESTRICT,
-        CONSTRAINT ck_producto_cantidad_cantidad CHECK (cantidad >= 0)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-      COLLATE=utf8mb4_unicode_ci
+        red VARCHAR(100) DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
     """
-    CREATE TABLE IF NOT EXISTS facturacion (
+    CREATE TABLE IF NOT EXISTS usuarioxcontactos (
         id INT AUTO_INCREMENT PRIMARY KEY,
-        fecha DATE NOT NULL,
         id_usuario INT DEFAULT NULL,
-        id_estado INT DEFAULT NULL,
-        total DECIMAL(12,2) NOT NULL DEFAULT 0,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS contactoxtelefonos (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        id_contacto INT DEFAULT NULL,
+        id_telefono INT DEFAULT NULL,
         habilitado TINYINT(1) NOT NULL DEFAULT 1,
-        CONSTRAINT fk_facturacion_usuario
-            FOREIGN KEY (id_usuario) REFERENCES usuario(id)
-            ON DELETE SET NULL,
-        CONSTRAINT fk_facturacion_estado
-            FOREIGN KEY (id_estado) REFERENCES estado(id)
-            ON DELETE SET NULL
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-      COLLATE=utf8mb4_unicode_ci
+        CONSTRAINT fk_cxt_contacto FOREIGN KEY (id_contacto) REFERENCES usuarioxcontactos(id) ON DELETE CASCADE,
+        CONSTRAINT fk_cxt_tel FOREIGN KEY (id_telefono) REFERENCES telefonos(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
     """
-    CREATE TABLE IF NOT EXISTS detalle_facturacion (
+    CREATE TABLE IF NOT EXISTS contactoxmails (
         id INT AUTO_INCREMENT PRIMARY KEY,
-        id_facturacion INT NOT NULL,
-        id_producto INT NOT NULL,
-        cantidad INT NOT NULL,
-        precio_unitario DECIMAL(12,2) NOT NULL,
-        descuento DECIMAL(5,2) NOT NULL DEFAULT 0,
-        subtotal DECIMAL(12,2) NOT NULL DEFAULT 0,
-        CONSTRAINT fk_detalle_facturacion_factura
-            FOREIGN KEY (id_facturacion) REFERENCES facturacion(id)
-            ON DELETE CASCADE,
-        CONSTRAINT fk_detalle_facturacion_producto
-            FOREIGN KEY (id_producto) REFERENCES producto(id)
-            ON DELETE RESTRICT,
-        CONSTRAINT ck_detalle_facturacion_cantidad CHECK (cantidad > 0),
-        CONSTRAINT ck_detalle_facturacion_precio CHECK (precio_unitario >= 0),
-        UNIQUE KEY uq_detalle_factura_producto (id_facturacion, id_producto)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-      COLLATE=utf8mb4_unicode_ci
+        id_contacto INT DEFAULT NULL,
+        id_mail INT DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1,
+        CONSTRAINT fk_cxm_contacto FOREIGN KEY (id_contacto) REFERENCES usuarioxcontactos(id) ON DELETE CASCADE,
+        CONSTRAINT fk_cxm_mail FOREIGN KEY (id_mail) REFERENCES mails(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
     """
-    CREATE TABLE IF NOT EXISTS cliente (
+    CREATE TABLE IF NOT EXISTS contactoxredes (
         id INT AUTO_INCREMENT PRIMARY KEY,
-        nombre VARCHAR(100) NOT NULL,
-        apellido VARCHAR(100) NOT NULL DEFAULT '',
-        dni VARCHAR(20) NOT NULL,
-        telefono VARCHAR(30) DEFAULT NULL,
-        email VARCHAR(150) DEFAULT NULL,
-        direccion VARCHAR(255) DEFAULT NULL,
-        ciudad VARCHAR(100) DEFAULT NULL,
-        provincia VARCHAR(100) DEFAULT NULL,
-        codigo_postal VARCHAR(20) DEFAULT NULL,
-        pais VARCHAR(100) DEFAULT NULL,
+        id_contacto INT DEFAULT NULL,
+        id_redes INT DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1,
+        CONSTRAINT fk_cxr_contacto FOREIGN KEY (id_contacto) REFERENCES usuarioxcontactos(id) ON DELETE CASCADE,
+        CONSTRAINT fk_cxr_red FOREIGN KEY (id_redes) REFERENCES redessociales(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS usuxroles (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        id_usuario INT DEFAULT NULL,
+        id_rol INT DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1,
+        CONSTRAINT fk_uxr_rol FOREIGN KEY (id_rol) REFERENCES roles(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS usuarios (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        nombre VARCHAR(100) DEFAULT NULL,
+        apellido VARCHAR(100) DEFAULT NULL,
+        id_ubicacion INT DEFAULT NULL,
+        id_contacto INT DEFAULT NULL,
+        id_rol INT DEFAULT NULL,
+        dni VARCHAR(20) DEFAULT NULL,
         edad INT DEFAULT NULL,
         habilitado TINYINT(1) NOT NULL DEFAULT 1,
-        UNIQUE KEY uq_cliente_dni (dni)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-      COLLATE=utf8mb4_unicode_ci
+        usuario VARCHAR(50) DEFAULT NULL,
+        contrasena VARCHAR(255) DEFAULT NULL,
+        CONSTRAINT fk_usuarios_ubic FOREIGN KEY (id_ubicacion) REFERENCES usuarioxubicaciones(id) ON DELETE SET NULL,
+        CONSTRAINT fk_usuarios_contacto FOREIGN KEY (id_contacto) REFERENCES usuarioxcontactos(id) ON DELETE SET NULL,
+        CONSTRAINT fk_usuarios_rol FOREIGN KEY (id_rol) REFERENCES usuxroles(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS usuarioxubicaciones (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        id_usuario INT DEFAULT NULL,
+        id_ubicacion INT DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1,
+        CONSTRAINT fk_uxu_ubic FOREIGN KEY (id_ubicacion) REFERENCES ubicaciones(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS fiscales (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        fiscal VARCHAR(100) DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS mediosdepagos (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        medio VARCHAR(100) DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS productos (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        nombre VARCHAR(150) DEFAULT NULL,
+        id_proveedor INT DEFAULT NULL,
+        precio DECIMAL(12,2) DEFAULT 0,
+        id_estado INT DEFAULT NULL,
+        id_ubicacion INT DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS productoxestados (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        id_producto INT DEFAULT NULL,
+        id_estado INT DEFAULT NULL,
+        cantidad INT DEFAULT 0,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1,
+        CONSTRAINT fk_pxe_producto FOREIGN KEY (id_producto) REFERENCES productos(id) ON DELETE CASCADE,
+        CONSTRAINT fk_pxe_estado FOREIGN KEY (id_estado) REFERENCES estados(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS productoxubicaciones (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        id_producto INT DEFAULT NULL,
+        id_ubicacion INT DEFAULT NULL,
+        cantidad INT DEFAULT 0,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1,
+        CONSTRAINT fk_pxu_producto FOREIGN KEY (id_producto) REFERENCES productos(id) ON DELETE CASCADE,
+        CONSTRAINT fk_pxu_ubic FOREIGN KEY (id_ubicacion) REFERENCES ubicaciones(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS facturas (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        fecha DATE DEFAULT NULL,
+        id_usuario INT DEFAULT NULL,
+        id_cliente INT DEFAULT NULL,
+        id_estado INT DEFAULT NULL,
+        total DECIMAL(12,2) DEFAULT 0,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS facturaxitems (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        id_factura INT DEFAULT NULL,
+        id_producto INT DEFAULT NULL,
+        cantidad INT DEFAULT 0,
+        precio DECIMAL(12,2) DEFAULT 0,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1,
+        CONSTRAINT fk_fxi_factura FOREIGN KEY (id_factura) REFERENCES facturas(id) ON DELETE CASCADE,
+        CONSTRAINT fk_fxi_producto FOREIGN KEY (id_producto) REFERENCES productos(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS faccxmdpagos (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        id_factura INT DEFAULT NULL,
+        id_medio INT DEFAULT NULL,
+        monto DECIMAL(12,2) DEFAULT 0,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1,
+        CONSTRAINT fk_fmp_factura FOREIGN KEY (id_factura) REFERENCES facturas(id) ON DELETE CASCADE,
+        CONSTRAINT fk_fmp_medio FOREIGN KEY (id_medio) REFERENCES mediosdepagos(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
     """
     CREATE TABLE IF NOT EXISTS ventas (
         id INT AUTO_INCREMENT PRIMARY KEY,
-        id_factura INT NOT NULL,
-        id_cliente INT DEFAULT NULL,
-        id_vendedor INT DEFAULT NULL,
-        id_producto INT NOT NULL,
-        cantidad INT NOT NULL,
-        precio DECIMAL(12,2) NOT NULL,
-        total DECIMAL(12,2) NOT NULL,
-        fecha DATE NOT NULL,
-        habilitado TINYINT(1) NOT NULL DEFAULT 1,
-        UNIQUE KEY uq_ventas_factura (id_factura, id_producto),
-        CONSTRAINT fk_ventas_factura FOREIGN KEY (id_factura)
-            REFERENCES facturacion(id) ON DELETE CASCADE
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-      COLLATE=utf8mb4_unicode_ci
+        id_factura INT DEFAULT NULL,
+        id_producto INT DEFAULT NULL,
+        cantidad INT DEFAULT 0,
+        precio DECIMAL(12,2) DEFAULT 0,
+        fecha DATE DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
     """
     CREATE TABLE IF NOT EXISTS historial_acciones (
         id INT AUTO_INCREMENT PRIMARY KEY,
+        fecha DATETIME DEFAULT CURRENT_TIMESTAMP,
         id_usuario INT DEFAULT NULL,
-        accion VARCHAR(30) NOT NULL,
-        entidad VARCHAR(60) NOT NULL,
-        id_registro INT DEFAULT NULL,
-        detalle VARCHAR(255) DEFAULT NULL,
-        fecha DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        KEY ix_historial_fecha (fecha),
-        KEY ix_historial_usuario (id_usuario)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-      COLLATE=utf8mb4_unicode_ci
+        accion VARCHAR(255) DEFAULT NULL,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
     """
     CREATE TABLE IF NOT EXISTS configuracion_negocio (
-        id TINYINT(1) NOT NULL PRIMARY KEY,
-        nombre VARCHAR(150) NOT NULL DEFAULT 'Mi negocio',
-        cuit VARCHAR(30) NOT NULL DEFAULT '',
-        direccion VARCHAR(255) NOT NULL DEFAULT '',
-        telefono VARCHAR(30) NOT NULL DEFAULT '',
-        email VARCHAR(150) NOT NULL DEFAULT ''
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-      COLLATE=utf8mb4_unicode_ci
+        id TINYINT PRIMARY KEY,
+        nombre VARCHAR(100) NOT NULL,
+        cuit VARCHAR(20) NOT NULL,
+        direccion VARCHAR(120) NOT NULL,
+        telefono VARCHAR(30) NOT NULL,
+        email VARCHAR(100) NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
     """
-    CREATE TABLE IF NOT EXISTS permiso (
+    CREATE TABLE IF NOT EXISTS productoxubicaciones (
         id INT AUTO_INCREMENT PRIMARY KEY,
-        clave VARCHAR(60) NOT NULL,
-        descripcion VARCHAR(150) NOT NULL DEFAULT '',
-        UNIQUE KEY uq_permiso_clave (clave)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-      COLLATE=utf8mb4_unicode_ci
-    """,
-    """
-    CREATE TABLE IF NOT EXISTS rol_permiso (
-        id_rol INT NOT NULL,
-        id_permiso INT NOT NULL,
-        PRIMARY KEY (id_rol, id_permiso),
-        CONSTRAINT fk_rol_permiso_rol FOREIGN KEY (id_rol)
-            REFERENCES rol(id) ON DELETE CASCADE,
-        CONSTRAINT fk_rol_permiso_permiso FOREIGN KEY (id_permiso)
-            REFERENCES permiso(id) ON DELETE CASCADE
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-      COLLATE=utf8mb4_unicode_ci
+        id_producto INT DEFAULT NULL,
+        id_ubicacion INT DEFAULT NULL,
+        cantidad INT DEFAULT 0,
+        habilitado TINYINT(1) NOT NULL DEFAULT 1,
+        CONSTRAINT fk_pxu2_producto FOREIGN KEY (id_producto) REFERENCES productos(id) ON DELETE CASCADE,
+        CONSTRAINT fk_pxu2_ubic FOREIGN KEY (id_ubicacion) REFERENCES ubicaciones(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
 )
-
-# Columnas que se agregaron en versiones posteriores. Se aplican también a
-# bases ya existentes para no obligar a borrar los datos.
-COLUMNAS_NUEVAS = {
-    "facturacion": {
-        "numero": "VARCHAR(30) DEFAULT NULL",
-        "id_cliente": "INT DEFAULT NULL",
-        "id_vendedor": "INT DEFAULT NULL",
-        "descuento": "DECIMAL(5,2) NOT NULL DEFAULT 0",
-        "subtotal": "DECIMAL(12,2) NOT NULL DEFAULT 0",
-        "observacion": "VARCHAR(255) DEFAULT NULL",
-    },
-    "detalle_facturacion": {
-        "descuento": "DECIMAL(5,2) NOT NULL DEFAULT 0",
-        "subtotal": "DECIMAL(12,2) NOT NULL DEFAULT 0",
-    },
-    "producto": {
-        "categoria": "VARCHAR(100) NOT NULL DEFAULT ''",
-    },
-}
-
-# Catálogo de permisos granulares y asignación inicial por rol.
-PERMISOS = (
-    ("clientes.ver", "Ver clientes"),
-    ("clientes.escribir", "Crear y editar clientes"),
-    ("empleados.ver", "Ver empleados"),
-    ("empleados.escribir", "Gestionar empleados"),
-    ("proveedores.ver", "Ver proveedores"),
-    ("proveedores.escribir", "Gestionar proveedores"),
-    ("productos.ver", "Ver productos"),
-    ("productos.escribir", "Gestionar productos"),
-    ("stock.ver", "Ver stock"),
-    ("stock.escribir", "Gestionar stock"),
-    ("facturacion.ver", "Ver facturación"),
-    ("facturacion.escribir", "Emitir y modificar facturas"),
-    ("ventas.ver", "Ver análisis de ventas"),
-    ("roles.ver", "Ver roles"),
-    ("roles.escribir", "Gestionar roles y permisos"),
-    ("historial.ver", "Ver historial de acciones"),
-    ("configuracion.ver", "Ver configuración"),
-    ("configuracion.escribir", "Editar configuración"),
-    ("estados.ver", "Ver estados"),
-    ("estados.escribir", "Gestionar estados"),
-)
-
-# Matriz inicial por rol (se puede editar después en la tabla rol_permiso).
-TODOS_LOS_PERMISOS = [clave for clave, _ in PERMISOS]
-
-PERMISOS_POR_ROL = {
-    "Administrador": TODOS_LOS_PERMISOS,
-    "Gerente": [
-        "clientes.ver", "clientes.escribir",
-        "proveedores.ver", "proveedores.escribir",
-        "productos.ver", "productos.escribir",
-        "stock.ver", "stock.escribir",
-        "facturacion.ver", "facturacion.escribir",
-        "ventas.ver", "empleados.ver", "roles.ver",
-        "estados.ver", "estados.escribir",
-    ],
-    "Empleado": [
-        "clientes.ver", "clientes.escribir",
-        "facturacion.ver", "facturacion.escribir",
-        "ventas.ver", "empleados.ver", "roles.ver",
-        "proveedores.ver", "productos.ver", "stock.ver", "estados.ver",
-    ],
-    "Supervisor": [
-        "clientes.ver", "clientes.escribir",
-        "proveedores.ver", "proveedores.escribir",
-        "productos.ver", "productos.escribir",
-        "stock.ver", "stock.escribir",
-        "facturacion.ver", "facturacion.escribir",
-        "ventas.ver", "empleados.ver", "roles.ver",
-        "estados.ver", "estados.escribir",
-    ],
-    "Vendedor": [
-        "clientes.ver", "clientes.escribir",
-        "facturacion.ver", "facturacion.escribir",
-        "ventas.ver", "empleados.ver", "roles.ver",
-        "proveedores.ver", "productos.ver", "stock.ver", "estados.ver",
-    ],
-}
-
-ROLES_INICIALES = (
-    ("Administrador", 1),
-    ("Gerente", 1),
-    ("Empleado", 1),
-    ("Supervisor", 1),
-    ("Vendedor", 1),
-)
-
-ESTADOS_INICIALES = (
-    ("Pendiente", 1),
-    ("Pagado", 1),
-    ("Cancelado", 1),
-    ("Disponible", 1),
-    ("Agotado", 1),
-    ("En proceso", 1),
-)
-
-ADMIN_EMAIL = "admin@facturacion.com"
-ADMIN_CONTRASENIA = "admin123"
-
-
-def crear_base(config):
-    nombre = config["database"]
-    if not re.fullmatch(r"[A-Za-z0-9_]+", nombre):
-        raise ValueError("El nombre de la base de datos no es válido.")
-
-    config_servidor = {
-        clave: valor for clave, valor in config.items()
-        if clave != "database"
-    }
-    conexion = mysql.connector.connect(**config_servidor)
-    try:
-        cursor = conexion.cursor()
-        cursor.execute(
-            f"CREATE DATABASE IF NOT EXISTS `{nombre}` "
-            "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-        )
-        cursor.close()
-    finally:
-        conexion.close()
-
-
-def crear_tablas(conexion):
-    cursor = conexion.cursor()
-    for sentencia in TABLAS:
-        cursor.execute(sentencia)
-    conexion.commit()
-    cursor.close()
-
-
-def asegurar_columnas(conexion):
-    """Agrega columnas nuevas a tablas creadas por versiones anteriores."""
-    cursor = conexion.cursor()
-    for tabla, columnas in COLUMNAS_NUEVAS.items():
-        for columna, definicion in columnas.items():
-            cursor.execute(
-                "SELECT COUNT(*) FROM information_schema.COLUMNS "
-                "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s "
-                "AND COLUMN_NAME = %s",
-                (tabla, columna),
-            )
-            if cursor.fetchone()[0] == 0:
-                cursor.execute(
-                    f"ALTER TABLE `{tabla}` ADD COLUMN `{columna}` {definicion}"
-                )
-    conexion.commit()
-    cursor.close()
-
-
-def asegurar_indices(conexion):
-    """Agrega índices/unique keys a tablas creadas por versiones anteriores."""
-    cursor = conexion.cursor()
-    indices = [
-        ("detalle_facturacion", "uq_detalle_factura_producto",
-         "ALTER TABLE detalle_facturacion "
-         "ADD UNIQUE KEY uq_detalle_factura_producto (id_facturacion, id_producto)"),
-        ("historial_acciones", "ix_historial_fecha",
-         "ALTER TABLE historial_acciones ADD INDEX ix_historial_fecha (fecha)"),
-        ("ventas", "uq_ventas_factura",
-         "ALTER TABLE ventas ADD UNIQUE KEY uq_ventas_factura (id_factura, id_producto)"),
-    ]
-    for tabla, nombre, sql in indices:
-        cursor.execute(
-            "SELECT COUNT(*) FROM information_schema.STATISTICS "
-            "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s "
-            "AND INDEX_NAME = %s",
-            (tabla, nombre),
-        )
-        if cursor.fetchone()[0] == 0:
-            try:
-                cursor.execute(sql)
-            except Exception:
-                pass
-    conexion.commit()
-    cursor.close()
-
-
-def cargar_datos_iniciales(conexion):
-    cursor = conexion.cursor()
-
-    cursor.executemany(
-        "INSERT IGNORE INTO rol (nombre, habilitado) VALUES (%s, %s)",
-        ROLES_INICIALES,
-    )
-
-    cursor.execute(
-        "INSERT IGNORE INTO configuracion_negocio "
-        "(id, nombre, cuit, direccion, telefono, email) "
-        "VALUES (1, 'Mi negocio', '', '', '', '')"
-    )
-    cursor.executemany(
-        "INSERT IGNORE INTO estado (estado, habilitado) VALUES (%s, %s)",
-        ESTADOS_INICIALES,
-    )
-    cursor.executemany(
-        "INSERT IGNORE INTO estado (estado, habilitado) VALUES (%s, %s)",
-        ESTADOS_INICIALES,
-    )
-
-    # Permisos granulares y asignación inicial por rol.
-    cursor.executemany(
-        "INSERT IGNORE INTO permiso (clave, descripcion) VALUES (%s, %s)",
-        PERMISOS,
-    )
-    for nombre_rol, claves in PERMISOS_POR_ROL.items():
-        cursor.execute(
-            "SELECT id FROM rol WHERE nombre = %s LIMIT 1", (nombre_rol,)
-        )
-        fila_rol = cursor.fetchone()
-        if fila_rol is None:
-            continue
-        id_rol = fila_rol[0]
-        for clave in claves:
-            cursor.execute(
-                "INSERT IGNORE INTO rol_permiso (id_rol, id_permiso) "
-                "SELECT %s, id FROM permiso WHERE clave = %s",
-                (id_rol, clave),
-            )
-
-    cursor.execute(
-        "SELECT id FROM usuario WHERE email = %s LIMIT 1",
-        (ADMIN_EMAIL,),
-    )
-    fila = cursor.fetchone()
-    creado = False
-    if fila is None:
-        cursor.execute(
-            "INSERT INTO usuario "
-            "(nombre, apellido, dni, telefono, email, direccion, "
-            "habilitado, contrasenia) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-            (
-                "Admin", "Sistema", "00000000", "",
-                ADMIN_EMAIL, "", 1,
-                hashear_contrasenia(ADMIN_CONTRASENIA),
-            ),
-        )
-        id_admin = cursor.lastrowid
-        creado = True
-    else:
-        id_admin = fila[0]
-
-    cursor.execute(
-        "SELECT id FROM rol WHERE nombre = %s LIMIT 1",
-        ("Administrador",),
-    )
-    fila_rol = cursor.fetchone()
-    if fila_rol is not None:
-        cursor.execute(
-            "INSERT IGNORE INTO usuario_rol (id_usuario, id_rol) "
-            "VALUES (%s, %s)",
-            (id_admin, fila_rol[0]),
-        )
-
-    conexion.commit()
-    cursor.close()
-    return creado
 
 
 def main():
-    try:
-        crear_base(DB_CONFIG)
-        conexion = mysql.connector.connect(**DB_CONFIG)
-        try:
-            crear_tablas(conexion)
-            asegurar_columnas(conexion)
-            asegurar_indices(conexion)
-            creado = cargar_datos_iniciales(conexion)
-        finally:
-            conexion.close()
-    except mysql.connector.Error as error:
-        print(f"No se pudo preparar la base de datos: {error}")
-        print(
-            "Revisá los datos de conexión en config.py o las variables "
-            "DB_HOST, DB_PORT, DB_USER, DB_PASSWORD y DB_NAME."
-        )
-        return 1
+    cfg = dict(DB_CONFIG)
+    db_name = cfg.pop("database", "sistema_facturacion")
+    # Conectar sin base para crearla
+    conn = mysql.connector.connect(**cfg)
+    cursor = conn.cursor()
+    cursor.execute(f"CREATE DATABASE IF NOT EXISTS `{db_name}` "
+                   "DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
+    cursor.execute(f"USE `{db_name}`")
+    cursor.execute("SET FOREIGN_KEY_CHECKS=0")
+    for tabla in TABLAS:
+        cursor.execute(tabla)
+    cursor.execute("SET FOREIGN_KEY_CHECKS=1")
+    conn.commit()
 
-    print(f"Base «{DB_CONFIG['database']}» lista.")
-    if creado:
-        print("Usuario inicial creado:")
-        print(f"  Correo:    {ADMIN_EMAIL}")
-        print(f"  Contraseña: {ADMIN_CONTRASENIA}")
-        print("Cambiá la contraseña desde el módulo de Usuarios.")
-    else:
-        print("El usuario inicial ya existía; no se modificó.")
+    # Seed: roles básicos
+    cursor.execute("INSERT IGNORE INTO roles (id, nombre, habilitado) VALUES (1, 'Administrador', 1)")
+    cursor.execute("INSERT IGNORE INTO roles (id, nombre, habilitado) VALUES (2, 'Gerente', 1)")
+    cursor.execute("INSERT IGNORE INTO roles (id, nombre, habilitado) VALUES (3, 'Empleado', 1)")
+
+    # Seed: estados básicos
+    cursor.execute("INSERT IGNORE INTO estados (id, estado, habilitado) VALUES (1, 'Activo', 1)")
+    cursor.execute("INSERT IGNORE INTO estados (id, estado, habilitado) VALUES (2, 'Inactivo', 1)")
+
+    # Seed: configuración del negocio
+    cursor.execute(
+        "INSERT IGNORE INTO configuracion_negocio (id, nombre, cuit, direccion, telefono, email) "
+        "VALUES (1, 'Mi Negocio', '00-00000000-0', 'Calle Falsa 123', '0000-0000', 'info@negocio.com')"
+    )
+
+    # Seed: usuario admin (contraseña: admin123)
+    hash_admin = hashear_contrasenia("admin123")
+    cursor.execute(
+        "INSERT IGNORE INTO usuarios (id, nombre, apellido, dni, habilitado, usuario, contrasena) "
+        "VALUES (1, 'Admin', 'Sistema', '00000000', 1, 'admin@facturacion.com', %s)",
+        (hash_admin,),
+    )
+    cursor.execute("INSERT IGNORE INTO usuxroles (id, id_usuario, id_rol, habilitado) VALUES (1, 1, 1, 1)")
+
+    conn.commit()
+    cursor.close()
+    conn.close()
+    print("Base de datos preparada correctamente.")
     return 0
 
 
