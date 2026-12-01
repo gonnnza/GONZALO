@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+backups/
+.idea/
+.DS_Store
+.sistema_facturacion_tema.json

@@ -1,0 +1,301 @@
+
+-- =====================================================
+-- BASE DE DATOS: SISTEMA_FACTURACION
+-- =====================================================
+
+DROP DATABASE IF EXISTS sistema_facturacion;
+
+CREATE DATABASE sistema_facturacion
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
+
+USE sistema_facturacion;
+
+
+-- =====================================================
+-- 1. TABLA ESTADO
+-- =====================================================
+
+CREATE TABLE estado (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    estado VARCHAR(100) NOT NULL,
+    habilitado BOOLEAN NOT NULL DEFAULT TRUE,
+    UNIQUE KEY uq_estado_estado (estado)
+);
+
+
+-- =====================================================
+-- 2. TABLA ROL
+-- =====================================================
+
+CREATE TABLE rol (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    habilitado BOOLEAN NOT NULL DEFAULT TRUE,
+    UNIQUE KEY uq_rol_nombre (nombre)
+);
+
+
+-- =====================================================
+-- 3. TABLA PROVEEDOR
+-- =====================================================
+
+CREATE TABLE proveedor (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(150) NOT NULL,
+    telefono VARCHAR(30),
+    email VARCHAR(150),
+    direccion VARCHAR(255),
+    habilitado BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+
+-- =====================================================
+-- 4. TABLA USUARIO
+-- =====================================================
+
+CREATE TABLE usuario (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    apellido VARCHAR(100) NOT NULL,
+    dni VARCHAR(20) NOT NULL UNIQUE,
+    telefono VARCHAR(30),
+    email VARCHAR(150) UNIQUE,
+    direccion VARCHAR(255),
+    habilitado BOOLEAN NOT NULL DEFAULT TRUE,
+    contrasenia VARCHAR(255)
+);
+
+
+-- =====================================================
+-- 5. TABLA USUARIO_ROL
+-- Relación muchos a muchos entre usuario y rol
+-- =====================================================
+
+CREATE TABLE usuario_rol (
+    id_usuario INT NOT NULL,
+    id_rol INT NOT NULL,
+
+    PRIMARY KEY (id_usuario, id_rol),
+
+    FOREIGN KEY (id_usuario)
+        REFERENCES usuario(id)
+        ON DELETE CASCADE,
+
+    FOREIGN KEY (id_rol)
+        REFERENCES rol(id)
+        ON DELETE CASCADE
+);
+
+
+-- =====================================================
+-- 6. TABLA PRODUCTO
+-- =====================================================
+
+CREATE TABLE producto (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(150) NOT NULL,
+    id_proveedor INT,
+    precio DECIMAL(12,2) NOT NULL DEFAULT 0,
+    habilitado BOOLEAN NOT NULL DEFAULT TRUE,
+
+    FOREIGN KEY (id_proveedor)
+        REFERENCES proveedor(id)
+        ON DELETE SET NULL
+);
+
+
+-- =====================================================
+-- 7. TABLA PRODUCTO_CANTIDAD
+-- =====================================================
+
+CREATE TABLE producto_cantidad (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    id_producto INT NOT NULL,
+    id_estado INT NOT NULL,
+    cantidad INT NOT NULL DEFAULT 0,
+    habilitado BOOLEAN NOT NULL DEFAULT TRUE,
+
+    FOREIGN KEY (id_producto)
+        REFERENCES producto(id)
+        ON DELETE CASCADE,
+
+    FOREIGN KEY (id_estado)
+        REFERENCES estado(id)
+        ON DELETE RESTRICT,
+
+    CHECK (cantidad >= 0)
+);
+
+
+-- =====================================================
+-- 8. TABLA FACTURACION
+-- =====================================================
+
+CREATE TABLE facturacion (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    fecha DATE,
+    id_usuario INT,
+    id_estado INT,
+    total DECIMAL(12,2) NOT NULL DEFAULT 0,
+    habilitado BOOLEAN NOT NULL DEFAULT TRUE,
+
+    FOREIGN KEY (id_usuario)
+        REFERENCES usuario(id)
+        ON DELETE SET NULL,
+
+    FOREIGN KEY (id_estado)
+        REFERENCES estado(id)
+        ON DELETE SET NULL
+);
+
+
+-- =====================================================
+-- 9. TABLA DETALLE_FACTURACION
+-- =====================================================
+
+CREATE TABLE detalle_facturacion (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    id_facturacion INT NOT NULL,
+    id_producto INT NOT NULL,
+    cantidad INT NOT NULL,
+    precio_unitario DECIMAL(12,2) NOT NULL,
+
+    FOREIGN KEY (id_facturacion)
+        REFERENCES facturacion(id)
+        ON DELETE CASCADE,
+
+    FOREIGN KEY (id_producto)
+        REFERENCES producto(id)
+        ON DELETE RESTRICT,
+
+    CHECK (cantidad > 0),
+    CHECK (precio_unitario >= 0)
+);
+
+
+-- =====================================================
+-- INSERTS DE ESTADOS
+-- =====================================================
+
+INSERT INTO estado (estado) VALUES
+('Pendiente'),
+('Pagado'),
+('Cancelado'),
+('Disponible'),
+('Agotado'),
+('En proceso');
+
+
+-- =====================================================
+-- INSERTS DE ROLES
+-- =====================================================
+
+INSERT INTO rol (nombre) VALUES
+('Administrador'),
+('Empleado'),
+('Supervisor'),
+('Vendedor');
+
+
+-- =====================================================
+-- INSERTS DE PROVEEDORES
+-- =====================================================
+
+INSERT INTO proveedor
+(nombre, telefono, email, direccion)
+VALUES
+('Distribuidora Central', '2234567890',
+ 'central@gmail.com', 'Av. Independencia 1234'),
+
+('Mayorista del Sur', '2234567891',
+ 'sur@gmail.com', 'Av. Colon 2500'),
+
+('Comercial Argentina', '2234567892',
+ 'comercial@gmail.com', 'San Martin 500');
+
+
+-- =====================================================
+-- INSERTS DE USUARIOS
+-- =====================================================
+
+INSERT INTO usuario
+(nombre, apellido, dni, telefono, email, direccion, contrasenia)
+VALUES
+('Juan', 'Perez', '30111222', '2234567890',
+ 'juan@gmail.com', 'Mar del Plata', NULL),
+
+('Maria', 'Gomez', '30222333', '2234567891',
+ 'maria@gmail.com', 'Mar del Plata', NULL),
+
+('Carlos', 'Lopez', '30333444', '2234567892',
+ 'carlos@gmail.com', 'Mar del Plata', NULL);
+
+
+-- =====================================================
+-- INSERTS DE USUARIO_ROL
+-- =====================================================
+
+INSERT INTO usuario_rol (id_usuario, id_rol) VALUES
+(1, 1),
+(2, 2),
+(3, 4);
+
+
+-- =====================================================
+-- INSERTS DE PRODUCTOS
+-- =====================================================
+
+INSERT INTO producto
+(nombre, id_proveedor, precio)
+VALUES
+('Arroz 1kg', 1, 1500.00),
+('Fideos 500g', 1, 1200.00),
+('Aceite 900ml', 2, 2500.00),
+('Azucar 1kg', 3, 1800.00),
+('Harina 1kg', 2, 1000.00);
+
+
+-- =====================================================
+-- INSERTS DE PRODUCTO_CANTIDAD
+-- =====================================================
+
+INSERT INTO producto_cantidad
+(id_producto, id_estado, cantidad)
+VALUES
+(1, 4, 50),
+(2, 4, 30),
+(3, 4, 20),
+(4, 4, 40),
+(5, 5, 0);
+
+
+-- =====================================================
+-- INSERTS DE FACTURACION
+-- =====================================================
+
+INSERT INTO facturacion
+(fecha, id_usuario, id_estado, total)
+VALUES
+('2026-11-19', 1, 2, 5200.00),
+('2026-11-19', 2, 1, 3500.00),
+('2026-11-19', 3, 2, 7800.00);
+
+
+-- =====================================================
+-- INSERTS DE DETALLE_FACTURACION
+-- =====================================================
+
+INSERT INTO detalle_facturacion
+(id_facturacion, id_producto, cantidad, precio_unitario)
+VALUES
+(1, 1, 2, 1500.00),
+(1, 2, 1, 1200.00),
+(1, 3, 1, 1000.00),
+
+(2, 4, 1, 1800.00),
+(2, 5, 1, 1000.00),
+
+(3, 1, 2, 1500.00),
+(3, 3, 1, 2500.00),
+(3, 4, 1, 2300.00);
