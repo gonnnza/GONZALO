@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/db.php';
 
+$datos = datos_entrada();
+
 $sql = "SELECT v.id, p.nombre AS producto, p.categoria, v.precio, v.cantidad,
         v.fecha, v.id_factura,
         COALESCE(v.total, ROUND(v.precio * v.cantidad, 2)) AS facturacion

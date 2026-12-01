@@ -6,7 +6,26 @@ from tkinter import ttk
 from controllers.login import LoginController
 from views.recuperar_view import RecuperarView
 from views.registro_view import RegistroView
-from views.theme import COLORS, center_window, font, setup_ttk
+from views.theme import center_window, font, setup_ttk
+
+
+# Paleta propia del login: siempre oscuro, estilo moderno.
+LOGIN = {
+    "bg": "#0b1220",
+    "bg_alt": "#111827",
+    "surface": "#1e293b",
+    "surface_alt": "#243244",
+    "border": "#334155",
+    "text": "#f1f5f9",
+    "muted": "#94a3b8",
+    "muted_soft": "#64748b",
+    "primary": "#6366f1",
+    "primary_hover": "#4f46e5",
+    "primary_soft": "#312e81",
+    "accent": "#22d3ee",
+    "danger": "#f87171",
+    "white": "#f8fafc",
+}
 
 
 class Login(tk.Tk):
@@ -22,12 +41,12 @@ class Login(tk.Tk):
         self._after_poll = None
 
         self.title("Iniciar sesión · Sistema de Facturación")
-        self.configure(bg=COLORS["surface"])
+        self.configure(bg=LOGIN["bg"])
         self.resizable(False, False)
 
         setup_ttk(self)
         self._crear_interfaz()
-        center_window(self, 980, 620)
+        center_window(self, 1020, 640)
 
         self.bind("<Return>", lambda _: self._ingresar())
         self.bind("<Escape>", lambda _: self.destroy())
@@ -55,203 +74,156 @@ class Login(tk.Tk):
     # ------------------------------------------------------------------ UI
     def _crear_interfaz(self):
         self.grid_rowconfigure(0, weight=1)
-        self.grid_columnconfigure(0, weight=5, uniform="login")
-        self.grid_columnconfigure(1, weight=4, uniform="login")
+        self.grid_columnconfigure(0, weight=1)
 
-        self._crear_panel_marca()
-        self._crear_panel_formulario()
+        contenedor = tk.Frame(self, bg=LOGIN["bg"])
+        contenedor.grid(row=0, column=0, sticky="nsew")
+        contenedor.grid_rowconfigure(0, weight=1)
+        contenedor.grid_columnconfigure(0, weight=1)
 
-    def _crear_panel_marca(self):
-        panel = tk.Frame(self, bg=COLORS["bg"])
-        panel.grid(row=0, column=0, sticky="nsew")
+        # Fondo con gradientes sutiles (canvas)
+        self._canvas_bg = tk.Canvas(contenedor, bg=LOGIN["bg"], highlightthickness=0)
+        self._canvas_bg.place(relx=0, rely=0, relwidth=1, relheight=1)
+        self._canvas_bg.bind("<Configure>", self._dibujar_fondo)
 
-        self.lienzo = tk.Canvas(
-            panel, bg=COLORS["bg"], highlightthickness=0
+        # Tarjeta central
+        self.tarjeta = tk.Frame(
+            contenedor, bg=LOGIN["surface"], bd=0,
+            highlightbackground=LOGIN["border"], highlightthickness=1,
         )
-        self.lienzo.place(relx=0, rely=0, relwidth=1, relheight=1)
-        self.lienzo.bind("<Configure>", self._dibujar_decoracion)
+        self.tarjeta.place(relx=0.5, rely=0.5, anchor="center", width=420, height=560)
 
-        contenido = tk.Frame(panel, bg=COLORS["bg"])
-        contenido.place(relx=0.10, rely=0.12, relwidth=0.80, relheight=0.74)
+        self._crear_contenido(self.tarjeta)
 
-        marca = tk.Frame(contenido, bg=COLORS["bg"])
-        marca.pack(anchor="w")
-
-        tk.Label(
-            marca, text="F", bg=COLORS["primary"], fg=COLORS["white"],
-            font=font(14, "bold"), width=2, pady=4,
-        ).pack(side="left")
-
-        textos_marca = tk.Frame(marca, bg=COLORS["bg"])
-        textos_marca.pack(side="left", padx=(10, 0))
-
-        tk.Label(
-            textos_marca, text="FACTURACIÓN", bg=COLORS["bg"],
-            fg=COLORS["white"], font=font(12, "bold"),
-        ).pack(anchor="w")
-
-        tk.Label(
-            textos_marca, text="Panel de gestión", bg=COLORS["bg"],
-            fg=COLORS["muted_soft"], font=font(9),
-        ).pack(anchor="w")
-
-        tk.Label(
-            contenido, text="Todo tu negocio,\nen un solo lugar.",
-            bg=COLORS["bg"], fg=COLORS["white"],
-            font=font(25, "bold"), justify="left",
-        ).pack(anchor="w", pady=(44, 12))
-
-        tk.Label(
-            contenido,
-            text=(
-                "Gestioná usuarios, proveedores, productos, stock y "
-                "facturación desde una interfaz simple y rápida."
-            ),
-            bg=COLORS["bg"], fg=COLORS["muted_soft"],
-            font=font(10), justify="left", wraplength=330,
-        ).pack(anchor="w")
-
-        beneficios = tk.Frame(contenido, bg=COLORS["bg"])
-        beneficios.pack(anchor="w", pady=(26, 0))
-
-        for texto in (
-            "Control de acceso con usuarios y roles",
-            "Catálogo y stock siempre al día",
-            "Facturación centralizada",
-        ):
-            fila = tk.Frame(beneficios, bg=COLORS["bg"])
-            fila.pack(anchor="w", pady=4)
-            tk.Label(
-                fila, text="✓", bg=COLORS["bg"], fg=COLORS["accent"],
-                font=font(11, "bold"),
-            ).pack(side="left")
-            tk.Label(
-                fila, text=texto, bg=COLORS["bg"],
-                fg=COLORS["muted_soft"], font=font(9),
-            ).pack(side="left", padx=(8, 0))
-
-        tk.Label(
-            panel, text="Sistema de Facturación  ·  v1.0",
-            bg=COLORS["bg"], fg="#475569", font=font(8),
-        ).place(relx=0.10, rely=0.92)
-
-    def _dibujar_decoracion(self, event):
+    def _dibujar_fondo(self, event):
         ancho, alto = event.width, event.height
         if ancho < 10 or alto < 10:
             return
-
-        self.lienzo.delete("deco")
-        self.lienzo.create_oval(
-            -ancho * 0.30, alto * 0.58, ancho * 0.55, alto * 1.35,
-            outline="#1e293b", width=2, tags="deco",
+        c = self._canvas_bg
+        c.delete("bg")
+        # Círculo superior izquierda
+        c.create_oval(
+            -ancho * 0.15, -alto * 0.20, ancho * 0.45, alto * 0.40,
+            fill="#1e1b4b", outline="", tags="bg",
         )
-        self.lienzo.create_oval(
-            ancho * 0.58, -alto * 0.25, ancho * 1.35, alto * 0.42,
-            outline="#312e81", width=2, tags="deco",
+        # Círculo inferior derecha
+        c.create_oval(
+            ancho * 0.60, alto * 0.60, ancho * 1.20, alto * 1.25,
+            fill="#0c4a6e", outline="", tags="bg",
         )
-        self.lienzo.create_oval(
-            ancho * 0.72, alto * 0.68, ancho * 0.90, alto * 0.68 + ancho * 0.18,
-            outline="#4338ca", width=2, tags="deco",
-        )
+        # Puntos decorativos
+        for i in range(0, ancho, 40):
+            for j in range(0, alto, 40):
+                if (i + j) % 80 == 0:
+                    c.create_oval(i, j, i + 2, j + 2, fill="#334155", outline="", tags="bg")
 
-    def _crear_panel_formulario(self):
-        panel = tk.Frame(self, bg=COLORS["surface"])
-        panel.grid(row=0, column=1, sticky="nsew")
+    def _crear_contenido(self, parent):
+        inner = tk.Frame(parent, bg=LOGIN["surface"], padx=40, pady=36)
+        inner.pack(fill="both", expand=True)
 
-        formulario = tk.Frame(panel, bg=COLORS["surface"], width=350)
-        formulario.place(relx=0.5, rely=0.5, anchor="center")
-        formulario.pack_propagate(False)
-        formulario.configure(height=480)
+        # Marca
+        marca = tk.Frame(inner, bg=LOGIN["surface"])
+        marca.pack(anchor="w", pady=(0, 28))
 
         tk.Label(
-            formulario, text="BIENVENIDO", bg=COLORS["surface"],
-            fg=COLORS["primary"], font=font(8, "bold"),
+            marca, text="F", bg=LOGIN["primary"], fg=LOGIN["white"],
+            font=font(16, "bold"), width=2, pady=6,
+        ).pack(side="left")
+
+        textos = tk.Frame(marca, bg=LOGIN["surface"])
+        textos.pack(side="left", padx=(12, 0))
+        tk.Label(
+            textos, text="FACTURACIÓN", bg=LOGIN["surface"],
+            fg=LOGIN["text"], font=font(13, "bold"),
+        ).pack(anchor="w")
+        tk.Label(
+            textos, text="Panel de gestión", bg=LOGIN["surface"],
+            fg=LOGIN["muted_soft"], font=font(9),
         ).pack(anchor="w")
 
         tk.Label(
-            formulario, text="Iniciar sesión", bg=COLORS["surface"],
-            fg=COLORS["text"], font=font(23, "bold"),
-        ).pack(anchor="w", pady=(4, 4))
+            inner, text="Bienvenido de vuelta", bg=LOGIN["surface"],
+            fg=LOGIN["text"], font=font(22, "bold"),
+        ).pack(anchor="w")
 
         tk.Label(
-            formulario,
-            text="Ingresá con tu correo y contraseña para continuar.",
-            bg=COLORS["surface"], fg=COLORS["muted"], font=font(9),
+            inner, text="Ingresá con tu correo y contraseña para continuar.",
+            bg=LOGIN["surface"], fg=LOGIN["muted"], font=font(10),
             justify="left", wraplength=340,
-        ).pack(anchor="w", pady=(0, 24))
+        ).pack(anchor="w", pady=(4, 24))
 
+        # Correo
         tk.Label(
-            formulario, text="CORREO ELECTRÓNICO", bg=COLORS["surface"],
-            fg=COLORS["muted"], font=font(8, "bold"),
+            inner, text="CORREO ELECTRÓNICO", bg=LOGIN["surface"],
+            fg=LOGIN["muted"], font=font(8, "bold"),
         ).pack(anchor="w")
+        self.email = ttk.Entry(inner, width=38, style="Form.TEntry")
+        self.email.pack(fill="x", pady=(6, 16), ipady=4)
 
-        self.email = ttk.Entry(formulario, width=38)
-        self.email.pack(fill="x", pady=(5, 15))
-
+        # Contraseña
         tk.Label(
-            formulario, text="CONTRASEÑA", bg=COLORS["surface"],
-            fg=COLORS["muted"], font=font(8, "bold"),
+            inner, text="CONTRASEÑA", bg=LOGIN["surface"],
+            fg=LOGIN["muted"], font=font(8, "bold"),
         ).pack(anchor="w")
-
-        self.clave = ttk.Entry(formulario, width=38, show="•")
-        self.clave.pack(fill="x", pady=(5, 8))
+        self.clave = ttk.Entry(inner, width=38, show="•", style="Form.TEntry")
+        self.clave.pack(fill="x", pady=(6, 8), ipady=4)
 
         self.mostrar = tk.BooleanVar(value=False)
         ttk.Checkbutton(
-            formulario, text="Mostrar contraseña", variable=self.mostrar,
-            command=self._alternar_clave,
-        ).pack(anchor="w", pady=(0, 10))
+            inner, text="Mostrar contraseña", variable=self.mostrar,
+            command=self._alternar_clave, style="TCheckbutton",
+        ).pack(anchor="w", pady=(0, 6))
 
         self.error = tk.Label(
-            formulario, text=" ", bg=COLORS["surface"],
-            fg=COLORS["danger"], font=font(9), justify="left",
+            inner, text=" ", bg=LOGIN["surface"],
+            fg=LOGIN["danger"], font=font(9), justify="left",
             wraplength=340, anchor="w",
         )
-        self.error.pack(fill="x", pady=(0, 8))
+        self.error.pack(fill="x", pady=(0, 12))
 
         self.boton = tk.Button(
-            formulario, text="Ingresar", command=self._ingresar,
-            bg=COLORS["primary"], fg=COLORS["white"],
-            activebackground=COLORS["primary_hover"],
-            activeforeground=COLORS["white"],
-            disabledforeground=COLORS["white"],
+            inner, text="Ingresar", command=self._ingresar,
+            bg=LOGIN["primary"], fg=LOGIN["white"],
+            activebackground=LOGIN["primary_hover"],
+            activeforeground=LOGIN["white"],
+            disabledforeground=LOGIN["white"],
             font=font(10, "bold"), relief="flat", bd=0,
-            cursor="hand2", pady=11,
+            cursor="hand2", pady=12,
         )
         self.boton.pack(fill="x")
         self.boton.bind("<Enter>", self._hover_boton)
         self.boton.bind("<Leave>", self._salir_boton)
 
         tk.Label(
-            formulario, text="Presioná Enter para ingresar.",
-            bg=COLORS["surface"], fg=COLORS["muted_soft"], font=font(8),
-        ).pack(anchor="w", pady=(10, 0))
+            inner, text="Presioná Enter para ingresar.",
+            bg=LOGIN["surface"], fg=LOGIN["muted_soft"], font=font(8),
+        ).pack(anchor="w", pady=(12, 0))
 
         tk.Label(
-            formulario,
+            inner,
             text="¿No tenés acceso? Contactá al administrador del sistema.",
-            bg=COLORS["surface"], fg=COLORS["muted_soft"], font=font(8),
+            bg=LOGIN["surface"], fg=LOGIN["muted_soft"], font=font(8),
             wraplength=340, justify="left",
         ).pack(anchor="w", pady=(14, 0))
 
-        enlaces = tk.Frame(formulario, bg=COLORS["surface"])
-        enlaces.pack(anchor="w", pady=(8, 0))
+        enlaces = tk.Frame(inner, bg=LOGIN["surface"])
+        enlaces.pack(anchor="w", pady=(10, 0))
         tk.Button(
             enlaces, text="Crear cuenta", command=self._abrir_registro,
-            bg=COLORS["surface"], fg=COLORS["primary"],
-            activebackground=COLORS["primary_soft"],
-            font=font(8, "bold"), relief="flat", bd=0, cursor="hand2",
+            bg=LOGIN["surface"], fg=LOGIN["primary"],
+            activebackground=LOGIN["primary_soft"],
+            font=font(9, "bold"), relief="flat", bd=0, cursor="hand2",
         ).pack(side="left")
         tk.Label(
-            enlaces, text="  ·  ", bg=COLORS["surface"],
-            fg=COLORS["muted_soft"], font=font(8),
+            enlaces, text="  ·  ", bg=LOGIN["surface"],
+            fg=LOGIN["muted_soft"], font=font(8),
         ).pack(side="left")
         tk.Button(
             enlaces, text="Recuperar contraseña",
             command=self._abrir_recuperar,
-            bg=COLORS["surface"], fg=COLORS["primary"],
-            activebackground=COLORS["primary_soft"],
-            font=font(8, "bold"), relief="flat", bd=0, cursor="hand2",
+            bg=LOGIN["surface"], fg=LOGIN["primary"],
+            activebackground=LOGIN["primary_soft"],
+            font=font(9, "bold"), relief="flat", bd=0, cursor="hand2",
         ).pack(side="left")
 
     # ------------------------------------------------------------ Acciones
@@ -271,11 +243,11 @@ class Login(tk.Tk):
 
     def _hover_boton(self, _event=None):
         if not self._cargando:
-            self.boton.configure(bg=COLORS["primary_hover"])
+            self.boton.configure(bg=LOGIN["primary_hover"])
 
     def _salir_boton(self, _event=None):
         if not self._cargando:
-            self.boton.configure(bg=COLORS["primary"])
+            self.boton.configure(bg=LOGIN["primary"])
 
     def _mostrar_error(self, mensaje):
         self.error.configure(text=mensaje)
@@ -306,7 +278,7 @@ class Login(tk.Tk):
         self._mostrar_error(" ")
         self.boton.configure(
             text="Ingresando…", state="disabled",
-            bg=COLORS["muted_soft"], cursor="watch",
+            bg=LOGIN["muted_soft"], cursor="watch",
         )
         self.update_idletasks()
 
@@ -345,7 +317,7 @@ class Login(tk.Tk):
         if usuario is None:
             self.boton.configure(
                 text="Ingresar", state="normal",
-                bg=COLORS["primary"], cursor="hand2",
+                bg=LOGIN["primary"], cursor="hand2",
             )
             self._mostrar_error(
                 str(error) if error else "No se pudo iniciar sesión."

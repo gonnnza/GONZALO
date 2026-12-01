@@ -239,9 +239,18 @@ la base de datos cuando el rol tiene permisos sembrados y, si no, usa la
 matriz embebida. `python init_db.py` siembra el catálogo y la asignación
 inicial.
 
-## Operación
+## Operación multiplataforma
 
-- **Arranque:** `python scripts/iniciar.py` (ejecuta `init_db.py` y abre la
+Scripts listos para Linux/macOS y Windows (en la raíz del proyecto):
+
+| Acción | Linux / macOS | Windows (cmd) | Windows (PowerShell) |
+|---|---|---|---|
+| Instalar dependencias | `./setup.sh` | `setup.bat` | `python -m venv .venv && .venv\\Scripts\\pip install -r requirements.txt` |
+| Ejecutar la app | `./run.sh` | `run.bat` | `./run.ps1` |
+| Preparar base + app | `./iniciar.sh` | `iniciar.bat` | `python scripts/iniciar.py` |
+| Correr tests | `./tests.sh` | `tests.bat` | `python -m unittest discover -s tests -v` |
+
+- **Arranque manual:** `python scripts/iniciar.py` (ejecuta `init_db.py` y abre la
   app; requiere Apache + MySQL ya iniciados y la API en `API_BASE_URL`).
 - **Backups:** `python scripts/backup_db.py [conservar] [dir]` genera
   `backups/<db>_YYYYMMDD_HHMMSS.sql` con `mysqldump` y rota los viejos.

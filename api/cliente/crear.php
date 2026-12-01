@@ -46,7 +46,7 @@ if (mysqli_num_rows($duplicado) > 0) {
     error_api('Ya existe un cliente con ese DNI.', 409);
 }
 
-$apellido_sql = sql_texto_nulo($com, $apellido);
+$apellido_sql = "'" . escapar($com, $apellido) . "'";
 $telefono_sql = sql_texto_nulo($com, $telefono);
 $email_sql = sql_texto_nulo($com, $email);
 $direccion_sql = sql_texto_nulo($com, $direccion);
