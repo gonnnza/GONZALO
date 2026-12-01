@@ -1,4 +1,15 @@
 import os
+from pathlib import Path
+
+# Carga opcional de .env (generado por scripts/preparar_todo.py)
+_env = Path(__file__).resolve().parent / ".env"
+if _env.exists():
+    for _linea in _env.read_text(encoding="utf-8").splitlines():
+        _linea = _linea.strip()
+        if not _linea or _linea.startswith("#") or "=" not in _linea:
+            continue
+        _clave, _valor = _linea.split("=", 1)
+        os.environ.setdefault(_clave.strip(), _valor.strip())
 
 # Los valores se pueden sobreescribir con variables de entorno para no
 # tener que editar el archivo en cada equipo.
