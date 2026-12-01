@@ -17,6 +17,12 @@ class Usuario:
     rol: str = "empleado"
     token: str | None = None
     permisos: list = field(default_factory=list)
+    # Campos del nuevo esquema (AMIGO)
+    usuario: str = ""
+    edad: int | None = None
+    id_ubicacion: int | None = None
+    id_contacto: int | None = None
+    id_rol: int | None = None
 
     @property
     def nombre_completo(self):
@@ -31,13 +37,6 @@ class Usuario:
         return self.rol == "gerente"
 
     def puede(self, permiso):
-        """Permisos de la GUI; espejo de autorizar_endpoint() en PHP.
-
-        Si la API adjunta ``permisos`` granulares (claves ``X.ver`` /
-        ``X.escribir``), se exige además que la clave esté presente. La matriz
-        embebida se usa como respaldo y para no mostrar más módulos que los
-        que el rol admite.
-        """
         if self.rol == "admin":
             return True
         if permiso == "ver":
