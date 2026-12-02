@@ -9,6 +9,7 @@ if ($id === null || $id <= 0) {
 
 $fecha = texto($datos, 'fecha', date('Y-m-d'));
 $id_usuario = entero_nulo($datos, 'id_usuario');
+$id_cliente = entero_nulo($datos, 'id_cliente');
 $id_estado = entero_nulo($datos, 'id_estado');
 $total = decimal($datos, 'total');
 $habilitado = booleano($datos, 'habilitado');
@@ -23,9 +24,10 @@ if ($total < 0) {
 
 $fecha_sql = escapar($com, $fecha);
 $id_usuario_sql = sql_entero_nulo($id_usuario);
+$id_cliente_sql = sql_entero_nulo($id_cliente);
 $id_estado_sql = sql_entero_nulo($id_estado);
 
-$sql = "UPDATE facturacion SET fecha='$fecha_sql', id_usuario=$id_usuario_sql, id_estado=$id_estado_sql, total=$total, habilitado=$habilitado WHERE id = $id";
+$sql = "UPDATE facturas SET fecha='$fecha_sql', id_usuario=$id_usuario_sql, id_cliente=$id_cliente_sql, id_estado=$id_estado_sql, total=$total, habilitado=$habilitado WHERE id = $id";
 mysqli_query($com, $sql);
 
-exito('Factura actualizado correctamente.', ['actualizados' => mysqli_affected_rows($com)]);
+exito('Factura actualizada correctamente.', ['actualizados' => mysqli_affected_rows($com)]);

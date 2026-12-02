@@ -423,7 +423,7 @@ function tiene_permiso_db($com, array $roles, string $clave): bool
     }
     $clave_sql = escapar($com, $clave);
     $roles_sql = lista_escapada($com, $roles);
-    $sql = "SELECT 1 FROM rol r
+    $sql = "SELECT 1 FROM roles r
         INNER JOIN rol_permiso rp ON rp.id_rol = r.id
         INNER JOIN permiso p ON p.id = rp.id_permiso
         WHERE r.nombre IN ($roles_sql) AND p.clave = '$clave_sql'

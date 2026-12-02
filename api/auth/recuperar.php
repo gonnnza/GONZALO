@@ -1,7 +1,6 @@
 <?php
 require_once __DIR__ . '/../db.php';
 
-// Recuperación sin token: se verifica correo (o DNI) junto con el DNI.
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     error_api('Método no permitido.', 405);
 }
@@ -22,8 +21,8 @@ $usuario_sql = escapar($com, $usuario);
 $dni_sql = escapar($com, $dni);
 $fila = mysqli_fetch_assoc(mysqli_query(
     $com,
-    "SELECT id, contrasenia FROM usuario
-     WHERE (LOWER(email) = '$usuario_sql' OR dni = '$dni_sql')
+    "SELECT id FROM usuarios
+     WHERE (LOWER(usuario) = '$usuario_sql' OR dni = '$dni_sql')
        AND dni = '$dni_sql' AND habilitado = 1
      LIMIT 1"
 ));
@@ -35,7 +34,7 @@ if ($fila === null) {
 $hash = escapar($com, hashear_contrasenia($contrasenia));
 mysqli_query(
     $com,
-    "UPDATE usuario SET contrasenia = '$hash' WHERE id = " . (int) $fila['id']
+    "UPDATE usuarios SET contrasena = '$hash' WHERE id = " . (int) $fila['id']
 );
 
 exito('Contraseña actualizada correctamente.');
